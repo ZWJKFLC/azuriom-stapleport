@@ -21,3 +21,5 @@ The plugin sends the chain, token, amount, public treasury and random channel to
 Azuriom 1.2.14 and Shop 1.2.27 processed an EUR 1.01 rank order. [1.09 USDSP paid on testnet](https://blockscan-test.stapleport.com/tx/0x24a3dd01965f48ac0e968edee0be9d2f10b198a7b382db6a8c9d306fa2b12334) persisted as simulated after reload. Shop stayed pending. Other owners, mismatched links and changed prices were rejected. No live transfer was made.
 
 The page is prebuilt. In ui run `npm ci && npm test && npm run build` to reproduce it. See LICENSE and THIRD_PARTY.txt. [Report an issue](https://github.com/ZWJKFLC/azuriom-stapleport/issues) without customer data, checkout URLs or credentials.
+
+Need help with setup or a test payment? Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, checkout links and customer details private.
