@@ -1,0 +1,7 @@
+{
+    "name": "stapleport/azuriom-collect",
+    "type": "azuriom-plugin",
+    "license": "ISC",
+    "require": {"php": ">=8.2", "ext-curl": "*", "ext-pdo_sqlite": "*"},
+    "autoload": {"psr-4": {"Azuriom\\Plugin\\Stapleport\\": "src/"}}
+}
