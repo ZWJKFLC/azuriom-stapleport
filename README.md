@@ -18,6 +18,6 @@ The plugin sends the chain, token, amount, public treasury and random channel to
 
 ## Verification
 
-Azuriom 1.2.14 and Shop 1.2.27 processed an EUR 1.01 rank order. [1.09 USDSP paid on testnet](https://blockscan-test.stapleport.com/tx/0x84c1de1825448c8d5ade5ab66b0e38c28b16f0a93adaad3ab30e11e2efe05a86) persisted as simulated after reload. Shop stayed pending. Other owners, mismatched links and changed prices were rejected. No live transfer was made.
+Azuriom 1.2.14 and Shop 1.2.27 processed an EUR 1.01 rank order. [1.09 USDSP paid on testnet](https://blockscan-test.stapleport.com/tx/0x24a3dd01965f48ac0e968edee0be9d2f10b198a7b382db6a8c9d306fa2b12334) persisted as simulated after reload. Shop stayed pending. Other owners, mismatched links and changed prices were rejected. No live transfer was made.
 
 The page is prebuilt. In ui run `npm ci && npm test && npm run build` to reproduce it. See LICENSE and THIRD_PARTY.txt. [Report an issue](https://github.com/ZWJKFLC/azuriom-stapleport/issues) without customer data, checkout URLs or credentials.

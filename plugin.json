@@ -2,7 +2,7 @@
     "id": "stapleport",
     "name": "Stapleport Collect",
     "description": "Non-custodial checkout for one-time Shop purchases",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "authors": ["Stapleport"],
     "azuriom_api": "1.2.0",
     "providers": ["\\Azuriom\\Plugin\\Stapleport\\Provider"],
