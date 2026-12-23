@@ -59,6 +59,25 @@ final class Method extends PaymentMethod
         return new Store($path, $data['treasury'], $data['mode'] === 'test');
     }
 
+    private function historical(string $key): Store
+    {
+        $data = $this->gateway->data;
+        $wallet = (string) ($data['treasury'] ?? '');
+        foreach (['test', 'live'] as $mode) {
+            $path = storage_path('app/stapleport-'.$mode.'.sqlite');
+            if (!is_file($path)) {
+                continue;
+            }
+            $enabled = $this->gateway->is_enabled && ($data['mode'] ?? '') === $mode
+                && Collect::valid_treasury($wallet);
+            $store = new Store($path, $wallet, $mode === 'test', $enabled);
+            if ($store->contains($key)) {
+                return $store;
+            }
+        }
+        throw new \RuntimeException('Unknown order');
+    }
+
     private function terms(Payment $payment): array
     {
         abort_unless($payment->gateway_type === $this->id && $payment->user_id == auth()->id()
@@ -90,8 +109,16 @@ final class Method extends PaymentMethod
     public function status(Payment $payment, string $key): array
     {
         $terms = $this->terms($payment);
-        $view = $this->store()->view($key, $terms);
-        if ($view['state'] === 'paid' && $this->gateway->data['mode'] === 'live') {
+        $view = $this->historical($key)->view($key, $terms);
+        $current = $payment->fresh();
+        abort_unless($current && $terms === $this->terms($current)
+            && ($current->isPending() || $view['state'] === 'paid'), 409);
+        if ($view['state'] === 'pending') {
+            $gateway = $this->gateway->fresh();
+            abort_unless($gateway && $gateway->is_enabled && $gateway->type === $this->id
+                && $gateway->data === $this->gateway->data, 409);
+        }
+        if ($view['state'] === 'paid' && $view['invoice']['chainId'] === 56) {
             Cache::lock('sp-deliver-'.$payment->id, 120)->block(4, function () use ($payment, $terms) {
                 DB::transaction(function () use ($payment, $terms) {
                     $locked = Payment::lockForUpdate()->findOrFail($payment->id);
