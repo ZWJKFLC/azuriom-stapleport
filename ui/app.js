@@ -21,8 +21,8 @@ function remaining() {
   if (!a) return
   const s=Math.max(0,Math.ceil((a.expiresAt-Date.now())/1000))
   put('time',['pending','confirming','unavailable'].includes(state) ? [Math.floor(s/60),s%60].map(v=>String(v).padStart(2,'0')).join(':') : '')
-  if (state==='pending' && (!s || Date.now()-refreshed>=10000)) {
-    state=s?'unavailable':'expired'
+  if (state==='pending' && (s<=15 || Date.now()-refreshed>=10000)) {
+    state='unavailable'
     draw()
   }
 }
@@ -57,7 +57,7 @@ function draw() {
   put('connect',account?account.slice(0,6)+'…'+account.slice(-4):t('Connect wallet'))
   show('send',Boolean(account))
   put('send',t('Switch & pay'))
-  show('faucet',test && !!a?.address && state==='pending' && !submitted)
+  show('faucet',test && active)
   put('faucetLabel',t('Get free coins for a wallet'))
   put('claim',t('Request test USDSP'))
   put('funded',t('Faucet transaction ↗'))
@@ -67,6 +67,7 @@ function draw() {
   put('receipt',t('View transaction ↗'))
   put('back',t('Return to shop'))
   put('warning',t('Stop if your wallet shows a security warning. Never share a recovery phrase.'))
+  if (!navigator.locks) put('warning',$('warning').textContent+' '+t('Use only one checkout tab.'))
   const done=['paid','test_paid','review','expired'].includes(state)
   const paid=['paid','test_paid'].includes(state)
   show('done',done)
@@ -79,7 +80,7 @@ function draw() {
 }
 async function check() {
   const ticket=generation
-  assert(/^.sp_status=[a-f0-9]{48}$/.test(statusPath))
+  assert(/^\?sp_status=[a-f0-9]{48}$/.test(statusPath))
   const data=await request(statusPath)
   const invoice=data.invoice
   assert(['pending','confirming','unavailable','test_paid','paid','expired','review'].includes(data.state))
@@ -99,10 +100,13 @@ async function check() {
   link('receipt',saved)
   refreshed=Date.now()
   rate=data.rate.replace(/ · (\d{4}-\d{2}-\d{2})$/, '\n$1')
-  if (data.state==='paid' && data.back && !isTest(a)) {
-    assert(data.back===statusPath.replace('/status/','/return/'))
-    $('back').href=data.back
-    show('back')
+  if (['paid','test_paid','expired','review'].includes(data.state) && typeof data.back==='string'
+      && data.back.startsWith('/') && !data.back.startsWith('//')) {
+    const url=new URL(data.back,location.origin)
+    if (url.origin===location.origin && !url.search && !url.hash && url.pathname===data.back) {
+      $('back').href=url.href
+      show('back')
+    }
   }
   return data.state
 }
@@ -121,28 +125,48 @@ async function preflight() {
   state=await check()
   assert(ticket===generation && !document.hidden && state==='pending' && Date.now()+15000<a.expiresAt && !localStorage.getItem(lock()))
 }
-async function protect() {
-  const reserve=async()=>{
-    await preflight()
+async function submit(name) {
+  const ticket=generation
+  const reserve=()=>{
+    assert(ticket===generation && !document.hidden && !submitted && state==='pending')
+    assert(Date.now()-refreshed<10000 && Date.now()+15000<a.expiresAt && !localStorage.getItem(lock()))
     localStorage.setItem(lock(),'waiting')
     submitted=reserved=true
-    draw()
   }
-  if (navigator.locks) await navigator.locks.request(lock(),reserve)
-  else await reserve()
+  const start=async()=>{
+    assert(!localStorage.getItem(lock()))
+    const tx=name==='auto'
+      ?await automatic(a,async()=>{await preflight();reserve()})
+      :await send(a,window.ethereum,account,preflight,reserve)
+    localStorage.setItem(lock(),tx)
+    link('receipt',tx)
+  }
+  if (navigator.locks) {
+    await navigator.locks.request(lock(),{ifAvailable:true},held=>{assert(held);return start()})
+  } else await start()
 }
 function action(id,fn) {
   $(id).onclick=async()=>{
     if (busy || document.hidden || !a?.address || state!=='pending' || submitted) return
+    if (Date.now()+15000>=a.expiresAt && ['send','auto','copy'].includes(id)) {
+      state='unavailable'
+      draw()
+      return
+    }
     reserved=false
     busy=true
     issue=t('Working…')
     draw()
     try { await fn(); issue='' }
     catch(e) {
-      if (e.code===4001 && id==='send' && reserved && localStorage.getItem(lock())==='waiting') {
+      if (e?.code===4001 && id==='send' && reserved && !e.hash && !e.transactionHash
+          && !e.data?.hash && !e.data?.transactionHash && localStorage.getItem(lock())==='waiting') {
         localStorage.removeItem(lock())
         submitted=false
+      }
+      if (['send','auto'].includes(id) && !submitted && ['pending','unavailable'].includes(state)) {
+        state='unavailable'
+        try { state=await check() } catch {}
       }
       issue=submitted?t('Check the transaction before retrying.'):
         id==='connect'?t('Open in an EVM wallet browser and approve connection.'):
@@ -163,11 +187,7 @@ action('copy',async()=>{
   setTimeout(()=>put('copy',t('Copied')),0)
   setTimeout(draw,1800)
 })
-for (const name of ['auto','send']) action(name,async()=>{
-  const tx=await (name==='auto'?automatic(a,protect):send(a,window.ethereum,account,protect))
-  localStorage.setItem(lock(),tx)
-  link('receipt',tx)
-})
+for (const name of ['auto','send']) action(name,()=>submit(name))
 async function init(){
   const invalidate=()=>{
     generation++

@@ -30,5 +30,6 @@
   "Check the transaction before retrying.": "请先核对交易，勿重复支付。",
   "Open in an EVM wallet browser and approve connection.": "请使用支持 EVM 的钱包浏览器并授权连接。",
   "Could not complete. Check wallet, address, network or faucet limits.": "未能完成，请核对钱包、地址、网络或水龙头限额。",
-  "Copied": "已复制"
+  "Copied": "已复制",
+  "Use only one checkout tab.": "仅保留一个付款页面。"
 }

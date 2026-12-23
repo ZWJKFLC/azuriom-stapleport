@@ -20,7 +20,11 @@ final class Checkout
             return response(file_get_contents(__DIR__.'/../public/checkout.html'), 200, $headers);
         }
         try {
-            return response()->json((new Method($gateway))->status($payment, $key), 200, $headers);
+            $view = (new Method($gateway))->status($payment, $key);
+            if (in_array($view['state'], ['paid','test_paid','review','expired'], true)) {
+                $view['back'] = route('shop.home', [], false);
+            }
+            return response()->json($view, 200, $headers);
         } catch (\RuntimeException $e) {
             return response()->json(['error' => 'Checkout unavailable'], 409, $headers);
         }

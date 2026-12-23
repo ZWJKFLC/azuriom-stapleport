@@ -78,9 +78,9 @@ final class Method extends PaymentMethod
         throw new \RuntimeException('Unknown order');
     }
 
-    private function terms(Payment $payment): array
+    private function terms(Payment $payment, bool $worker = false): array
     {
-        abort_unless($payment->gateway_type === $this->id && $payment->user_id == auth()->id()
+        abort_unless($payment->gateway_type === $this->id && ($worker || $payment->user_id == auth()->id())
             && ($payment->isPending() || $payment->isCompleted()), 404);
         return [
             'transactionId' => $payment->transaction_id,
@@ -108,26 +108,50 @@ final class Method extends PaymentMethod
 
     public function status(Payment $payment, string $key): array
     {
-        $terms = $this->terms($payment);
-        $view = $this->historical($key)->view($key, $terms);
+        $this->terms($payment);
+        return $this->verify($payment, $key, $this->historical($key), false);
+    }
+
+    public function reconcile(Payment $payment, string $key, Store $store): string
+    {
+        abort_unless(PHP_SAPI === 'cli' && $this->gateway->type === $this->id, 403);
+        return $this->verify($payment, $key, $store, true)['state'];
+    }
+
+    private function verify(Payment $payment, string $key, Store $store, bool $worker): array
+    {
+        $terms = $this->terms($payment, $worker);
+        $view = $store->view($key, $terms);
         $current = $payment->fresh();
-        abort_unless($current && $terms === $this->terms($current)
-            && ($current->isPending() || $view['state'] === 'paid'), 409);
+        abort_unless($current && $terms === $this->terms($current, $worker)
+            && ($current->isPending() || in_array($view['state'], ['paid','review'], true)), 409);
         if ($view['state'] === 'pending') {
             $gateway = $this->gateway->fresh();
             abort_unless($gateway && $gateway->is_enabled && $gateway->type === $this->id
                 && $gateway->data === $this->gateway->data, 409);
         }
         if ($view['state'] === 'paid' && $view['invoice']['chainId'] === 56) {
-            Cache::lock('sp-deliver-'.$payment->id, 120)->block(4, function () use ($payment, $terms) {
-                DB::transaction(function () use ($payment, $terms) {
+            $complete = Cache::lock('sp-deliver-'.$payment->id, 120)->block(4, function () use ($payment, $terms, $worker, $store, $key) {
+                $delivered = DB::transaction(function () use ($payment, $terms, $worker, $store, $key) {
                     $locked = Payment::lockForUpdate()->findOrFail($payment->id);
-                    abort_unless($terms === $this->terms($locked), 409);
-                    if ($locked->isPending()) {
-                        $this->processPayment($locked);
+                    abort_unless($terms === $this->terms($locked, $worker), 409);
+                    if ($locked->isCompleted()) {
+                        return true;
                     }
+                    if (!$store->claim($key)) {
+                        return false;
+                    }
+                    $this->processPayment($locked);
+                    return $locked->fresh()->isCompleted();
                 });
+                if ($delivered) {
+                    $store->delivered($key);
+                }
+                return $delivered;
             });
+            if (!$complete) {
+                $view['state'] = 'review';
+            }
         }
         return $view;
     }

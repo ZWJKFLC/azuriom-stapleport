@@ -2,7 +2,7 @@
 
 Free independent gateway for signed-in buyers placing one-time USD or EUR Shop orders. The checkout includes a QR address, copy button, countdown, browser wallet network setup and payment, explorer links and automatic checks while open. No private key or wallet seed belongs in the shop.
 
-## Upgrade to 1.0.2
+## Upgrade to 1.0.3
 
 Back up the shop and payment records. Keep the original gateway record and the private storage/app/stapleport-*.sqlite files. Replace the plugin files together, clear any page cache and have buyers close old payment tabs. Reopen the original checkout to check a transfer. A changed receiving wallet or network hides the old address. The original invoice can still be verified against its saved settings. Previously verified live payments may still trigger processing. Test payments never trigger processing.
 
@@ -18,9 +18,27 @@ If verification fails or either service sees funds, the checkout hides payment d
 
 ## Settlement and privacy
 
-Keep checkout open or revisit the same private link while signed in. There is no background worker or trusted browser callback. Verified live payment triggers Shop delivery under a lock after matching the original user, payment, amount and items. Reconcile interrupted or late payments before retrying or changing configuration. Review game server logs before manual fulfillment because external commands cannot be rolled back. To uninstall, reconcile pending orders, disable the gateway then the plugin and retain private records for reconciliation.
+Check the same private link while signed in. Configure the command below to check invoices after buyers leave. Returning to Shop never confirms a payment. Verified live payment triggers Shop delivery under a lock after matching the original user, payment, amount and items. Reconcile interrupted or late payments before retrying or changing configuration. Review game server logs before manual fulfillment because external commands cannot be rolled back. To uninstall, reconcile pending orders, disable the gateway then the plugin and retain private records for reconciliation.
 
 The plugin sends the chain, token, amount, public treasury and random channel to api.stapleport.com. It uses bsc-dataseed.bnbchain.org or rpc-test.stapleport.com for checks, faucet.stapleport.com for optional test coins and api.frankfurter.dev for EUR. Providers see connection IPs and related payment data. SQLite stores order references, amounts, invoice data and secret links. Keep URLs out of shared logs and caches. The browser stores a submission marker and transaction reference.
+
+## Check invoices after buyers leave
+
+Use PHP CLI with PDO SQLite and SQLite JSON functions. Keep the existing private SQLite files and grant the PHP and scheduler users read and write access. Keep the plugin installed and enabled. From the Azuriom root run the following command. The optional batch size is 2 to 100.
+
+```sh
+php artisan stapleport:scan --limit=20
+```
+
+Schedule this command once per minute in your hosting control panel. Use the full path to artisan, a persistent shared cache with atomic locks and one job per installation. Only existing invoices are scanned. Test invoices never deliver items. A valid live invoice can still settle with the original terms even after you disable the gateway. The original gateway, order, owner and items must still match. Missing payments, including pending records purged by Shop, require investigation.
+
+A new verified payment interrupted before claiming delivery is picked up on the next check. Once delivery starts, an interruption can leave external effects. Check Shop payment status, item history and the game server logs before making any manual correction. Never replay a reward just because a task failed. Review old paid records with incomplete Shop orders manually before upgrading. Test the command on staging and stop it before uninstalling or restoring a backup.
+
+The job alternates invoices due within three minutes with older work. It stops starting checks after 45 seconds. A slow check can finish later. Checks retry after at least 30 seconds. An outage across the payment deadline can require manual review even when the buyer sent on time.
+
+Keep job output private and monitor it. Exit 0 means the batch completed. Exit 1 flags retries, manual checks or a backlog. Exit 2 means the job could not start or complete. Investigate repeated `retry` entries and all `review` IDs against the original Shop payment and delivery logs. If `remaining` stays true, check service latency and batch capacity. A clean run only covers due invoices in this batch.
+
+Use one checkout tab and one device. Browsers supporting Web Locks coordinate submissions across tabs on this origin. The wallet is checked again before the request. A changed network or account stops the request. After an explicit rejection, wait for a fresh invoice check. If a submission times out or its result is unknown, check wallet history and contact the shop before retrying. Never clear browser storage to force a retry.
 
 ## Verification
 
@@ -32,4 +50,4 @@ Need help with setup or a test payment? Use `/ask` in [Collect support on Discor
 
 ### Offline regression tests
 
-Use the source repository for these tests. Run `php tests/checkout.php` and `php tests/host.php` with PDO SQLite. The host tests use a simulated shop. The tests simulate both payment services. With playwright-core and Chrome installed, run `BROWSER_BIN=/path/to/chrome node tests/browser.cjs` to exercise the bundled checkout with mocked responses.
+Use the source repository for these tests. Run `php tests/checkout.php` and `php tests/host.php` with PDO SQLite. The host tests use a simulated shop. The tests simulate both payment services and exercise background checks. The browser test covers changed accounts, switched networks, explicit rejection, unknown submissions and concurrent tabs. With playwright-core and Chrome installed, run `BROWSER_BIN=/path/to/chrome node tests/browser.cjs` to exercise the bundled checkout with mocked responses.
