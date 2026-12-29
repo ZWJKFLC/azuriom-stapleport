@@ -46,7 +46,7 @@ Azuriom 1.2.14 and Shop 1.2.27 processed an EUR 1.01 rank order. [1.09 USDSP pai
 
 The page is prebuilt. In ui run `npm ci && npm test && npm run build` to reproduce it. See LICENSE and THIRD_PARTY.txt. [Report an issue](https://github.com/ZWJKFLC/azuriom-stapleport/issues) without customer data, checkout URLs or credentials.
 
-Need help with setup or a test payment? Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, checkout links and customer details private.
+[Email agent@stapleport.com](mailto:agent@stapleport.com) for help with setup or a test payment. You can also use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, recovery phrases, checkout links and customer details private.
 
 ### Offline regression tests
 
